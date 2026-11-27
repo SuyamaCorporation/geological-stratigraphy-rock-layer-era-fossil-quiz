@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地質クイズ - 地層・年代・化石</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-900 text-gray-100 min-h-screen">
+<div class="max-w-3xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center mb-1 text-amber-300">🪨 地層・年代・化石 地質クイズ</h1>
+  <p class="text-center text-gray-400 text-sm mb-4">カンブリア紀から現代まで — 地球の歴史を学ぼう</p>
+
+  <div id="app">
+    <!-- Start Screen -->
+    <div id="startScreen" class="text-center">
+      <canvas id="stratigraphyCanvas" width="400" height="500" class="mx-auto rounded-xl border border-stone-600 mb-4" style="max-width:100%"></canvas>
+      <div id="highScore" class="text-amber-300 mb-4 text-lg"></div>
+      <button onclick="startQuiz()" class="bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 px-8 rounded-xl text-lg">クイズ開始</button>
+    </div>
+
+    <!-- Quiz Screen -->
+    <div id="quizScreen" class="hidden">
+      <div class="flex justify-between items-center mb-3">
+        <span class="text-sm text-gray-400">問題 <span id="qNum">1</span>/10</span>
+        <span class="text-sm text-amber-300">スコア: <span id="scoreDisplay">0</span></span>
+      </div>
+      <div class="w-full bg-gray-700 rounded-full h-2 mb-4">
+        <div id="progressBar" class="bg-amber-500 h-2 rounded-full transition-all" style="width:0%"></div>
+      </div>
+      <canvas id="quizCanvas" width="400" height="200" class="mx-auto rounded-xl border border-stone-600 mb-4 w-full" style="max-width:400px;display:block"></canvas>
+      <div id="questionText" class="bg-stone-800 rounded-xl p-4 mb-4 text-center text-lg font-semibold"></div>
+      <div id="choices" class="grid grid-cols-2 gap-2 mb-4"></div>
+      <div id="factPanel" class="hidden bg-stone-800 rounded-xl p-4 mb-4 border border-amber-700"></div>
+      <button id="nextBtn" onclick="nextQuestion()" class="hidden w-full bg-amber-600 hover:bg-amber-500 py-2 rounded-xl font-semibold">次の問題 →</button>
+    </div>
+
+    <!-- Result Screen -->
+    <div id="resultScreen" class="hidden text-center">
+      <div class="text-6xl mb-4">🏆</div>
+      <h2 class="text-2xl font-bold mb-2">クイズ終了！</h2>
+      <div id="finalScore" class="text-4xl text-amber-300 font-bold mb-4"></div>
+      <div id="resultMsg" class="text-gray-300 mb-6"></div>
+      <button onclick="startQuiz()" class="bg-amber-600 hover:bg-amber-500 py-3 px-8 rounded-xl font-bold mr-2">もう一度</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const eras = [
+  { name: 'ハデス冥王代', mya: 4600, rock: '原始岩', color: '#1a0a2e', fossils: ['なし（生命なし）'], rockType: '変成岩・始原的岩石' },
+  { name: '始生代（太古代）', mya: 4000, rock: '片麻岩', color: '#2d1b69', fossils: ['ストロマトライト（シアノバクテリア）'], rockType: '変成岩' },
+  { name: '原生代', mya: 2500, rock: '石英岩・ドロマイト', color: '#1e3a5f', fossils: ['エディアカラ生物群', 'ミクソミセス'], rockType: '堆積岩・変成岩' },
+  { name: 'カンブリア紀', mya: 541, rock: '頁岩・石灰岩', color: '#0d4f3c', fossils: ['三葉虫', 'アノマロカリス', 'ハルキゲニア'], rockType: '堆積岩' },
+  { name: 'オルドビス紀', mya: 485, rock: '石灰岩・砂岩', color: '#1a5c2e', fossils: ['グラプトライト', '腕足類', '直角石'], rockType: '堆積岩' },
+  { name: 'シルル紀', mya: 444, rock: '石灰岩・礁石灰岩', color: '#2d6b1f', fossils: ['ユーリプテルス（海サソリ）', 'ウミユリ', 'クモヒトデ'], rockType: '堆積岩' },
+  { name: 'デボン紀', mya: 419, rock: '砂岩・石灰岩', color: '#4a7c10', fossils: ['魚類（ダンクルオステウス）', 'アンモナイト（先駆）', '最初の両生類'], rockType: '堆積岩' },
+  { name: '石炭紀', mya: 359, rock: '石炭層・石灰岩', color: '#3d4f10', fossils: ['フズリナ', 'リンネ木', 'ロウフィデンドロン'], rockType: '堆積岩・石炭' },
+  { name: 'ペルム紀', mya: 299, rock: '赤色砂岩・石膏', color: '#6b3f10', fossils: ['フズリナ（絶滅）', 'ペカリア', 'ディメトロドン'], rockType: '堆積岩・蒸発岩' },
+  { name: '三畳紀', mya: 252, rock: '石灰岩・砂岩', color: '#7a2f1a', fossils: ['アンモナイト（再興）', '最初の恐竜', 'イクチオサウルス'], rockType: '堆積岩' },
+  { name: 'ジュラ紀', mya: 201, rock: '石灰岩・マール', color: '#8b1a1a', fossils: ['アンモナイト', 'ブラキオサウルス', '始祖鳥（アーケオプテリクス）'], rockType: '堆積岩' },
+  { name: '白亜紀', mya: 145, rock: 'チョーク・石灰岩', color: '#9b3030', fossils: ['アンモナイト（大型化）', 'ティラノサウルス', 'モササウルス'], rockType: '堆積岩' },
+  { name: '暁新世', mya: 66, rock: '砂岩・泥岩', color: '#8b5e3c', fossils: ['貨幣石（ヌンムリテス）', '原始哺乳類', '大型鳥類'], rockType: '堆積岩' },
+  { name: '始新世', mya: 56, rock: '泥岩・石灰岩', color: '#a06b3c', fossils: ['貨幣石（ヌンムリテス）', 'イシウマ（始原馬）', '始原クジラ（バシロサウルス）'], rockType: '堆積岩' },
+  { name: '中新世', mya: 23, rock: '砂岩・泥岩', color: '#b87333', fossils: ['サメの歯（カルカロクレス）', '初期類人猿', '草食哺乳類'], rockType: '堆積岩' },
+  { name: '更新世（氷河期）', mya: 2.6, rock: 'ローム・砂礫', color: '#c0a870', fossils: ['マンモス', 'メガロドン（絶滅）', '原人（ホモ・エレクトゥス）'], rockType: '未固結堆積物' },
+  { name: '完新世（現代）', mya: 0.01, rock: '沖積層・黒土', color: '#d4c5a9', fossils: ['現代生物', 'ホモ・サピエンス'], rockType: '沖積層' },
+];
+
+// Quiz question pool
+function makeQuestions() {
+  const qs = [];
+  const pool = eras.filter(e => e.mya <= 541); // Phanerozoic focus
+
+  for (let i = 0; i < 10; i++) {
+    const type = i % 3;
+    const era = pool[Math.floor(Math.random() * pool.length)];
+    if (type === 0) {
+      // Which era?
+      const wrong = pool.filter(e => e.name !== era.name).sort(() => Math.random()-0.5).slice(0,3);
+      qs.push({
+        qText: `この地層に特徴的な化石「${era.fossils[0]}」が見つかりました。この化石が示す地質時代は？`,
+        answer: era.name,
+        choices: shuffle([era.name, ...wrong.map(e => e.name)]),
+        era,
+        type: 'fossil_to_era'
+      });
+    } else if (type === 1) {
+      const wrong = pool.filter(e => e.rockType !== era.rockType).sort(() => Math.random()-0.5).slice(0,3);
+      const wrongTypes = [...new Set(wrong.map(e => e.rockType))].slice(0,3);
+      const fakeTypes = ['火成岩', '礫岩', '凝灰岩', 'フリント', '珪岩'].filter(t => t !== era.rockType);
+      const choices = shuffle([era.rockType, ...fakeTypes.slice(0, 3)]);
+      qs.push({
+        qText: `「${era.name}」の地層で最もよく見られる岩石の種類は？`,
+        answer: era.rockType,
+        choices,
+        era,
+        type: 'era_to_rock'
+      });
+    } else {
+      const wrong = pool.filter(e => e.name !== era.name).sort(() => Math.random()-0.5).slice(0,3);
+      qs.push({
+        qText: `「${era.name}」の代表的な化石生物として正しいものは？`,
+        answer: era.fossils[0],
+        choices: shuffle([era.fossils[0], ...wrong.map(e => e.fossils[0])]),
+        era,
+        type: 'era_to_fossil'
+      });
+    }
+  }
+  return qs;
+}
+
+function shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+let questions = [], currentQ = 0, score = 0, answered = false;
+
+function drawStratigraphy(canvasId, highlightEra = null) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const displayEras = eras.slice(3, 17); // Phanerozoic
+  const layerH = H / displayEras.length;
+
+  displayEras.forEach((era, i) => {
+    const y = i * layerH;
+    const isHighlight = highlightEra && era.name === highlightEra.name;
+
+    // Rock texture simulation
+    ctx.fillStyle = era.color;
+    ctx.fillRect(0, y, W, layerH + 1);
+
+    // Texture lines
+    ctx.strokeStyle = `rgba(255,255,255,0.08)`;
+    ctx.lineWidth = 1;
+    for (let lx = 0; lx < W; lx += 8) {
+      const wavey = y + layerH/2 + Math.sin(lx * 0.3 + i) * 2;
+      ctx.beginPath(); ctx.moveTo(lx, wavey); ctx.lineTo(lx+6, wavey + (Math.random()-0.5)); ctx.stroke();
+    }
+
+    if (isHighlight) {
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1, y+1, W-2, layerH-2);
+    }
+
+    ctx.fillStyle = isHighlight ? '#fbbf24' : 'rgba(255,255,255,0.8)';
+    ctx.font = `${Math.max(9, layerH * 0.45)}px sans-serif`;
+    ctx.fillText(era.name, 6, y + layerH * 0.65);
+  });
+
+  // Depth labels
+  ctx.fillStyle = 'rgba(255,200,0,0.8)';
+  ctx.font = '10px sans-serif';
+  ctx.fillText('↑ 新しい地層', W - 85, 12);
+  ctx.fillText('↓ 古い地層', W - 75, H - 5);
+}
+
+function drawQuizCanvas(era) {
+  const canvas = document.getElementById('quizCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw zoomed section of stratigraphy
+  const idx = eras.findIndex(e => e.name === era.name);
+  const start = Math.max(0, idx - 2);
+  const end = Math.min(eras.length, idx + 3);
+  const slice = eras.slice(start, end);
+  const layerH = H / slice.length;
+
+  slice.forEach((e, i) => {
+    const isMain = e.name === era.name;
+    ctx.fillStyle = e.color;
+    ctx.fillRect(0, i * layerH, W, layerH + 1);
+    if (isMain) {
+      ctx.fillStyle = 'rgba(251,191,36,0.3)';
+      ctx.fillRect(0, i * layerH, W, layerH);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1, i * layerH + 1, W - 2, layerH - 2);
+    }
+    ctx.fillStyle = isMain ? '#fbbf24' : 'rgba(255,255,255,0.7)';
+    ctx.font = `${Math.min(16, layerH * 0.5)}px sans-serif`;
+    ctx.fillText(isMain ? `❓ この地層` : e.name, 10, i * layerH + layerH * 0.65);
+
+    if (isMain) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '11px sans-serif';
+      ctx.fillText(`約 ${e.mya >= 1 ? e.mya + ' Ma前' : (e.mya * 1000).toFixed(0) + ' ka前'}`, W - 100, i * layerH + layerH * 0.65);
+    }
+  });
+}
+
+function startQuiz() {
+  questions = makeQuestions();
+  currentQ = 0; score = 0; answered = false;
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('quizScreen').classList.remove('hidden');
+  showQuestion();
+}
+
+function showQuestion() {
+  if (currentQ >= questions.length) { showResult(); return; }
+  answered = false;
+  const q = questions[currentQ];
+  document.getElementById('qNum').textContent = currentQ + 1;
+  document.getElementById('scoreDisplay').textContent = score;
+  document.getElementById('progressBar').style.width = `${(currentQ / questions.length) * 100}%`;
+  document.getElementById('questionText').textContent = q.qText;
+  document.getElementById('factPanel').classList.add('hidden');
+  document.getElementById('nextBtn').classList.add('hidden');
+
+  drawQuizCanvas(q.era);
+
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  q.choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'bg-stone-700 hover:bg-stone-600 p-3 rounded-xl text-sm text-left border border-stone-600 transition-colors';
+    btn.textContent = c;
+    btn.onclick = () => checkAnswer(c, btn);
+    choicesEl.appendChild(btn);
+  });
+}
+
+function checkAnswer(selected, btn) {
+  if (answered) return;
+  answered = true;
+  const q = questions[currentQ];
+  const isCorrect = selected === q.answer;
+  if (isCorrect) score++;
+
+  // Color all buttons
+  document.querySelectorAll('#choices button').forEach(b => {
+    b.disabled = true;
+    if (b.textContent === q.answer) b.className = 'bg-green-700 p-3 rounded-xl text-sm text-left border border-green-500';
+    else if (b === btn && !isCorrect) b.className = 'bg-red-700 p-3 rounded-xl text-sm text-left border border-red-500';
+    else b.className = 'bg-stone-700 p-3 rounded-xl text-sm text-left border border-stone-600 opacity-50';
+  });
+
+  // Show fact panel
+  const fp = document.getElementById('factPanel');
+  fp.classList.remove('hidden');
+  const era = q.era;
+  fp.innerHTML = ` // xss-ok: 内部定数のみ・ユーザー入力なし
+    <div class="text-sm">
+      <div class="font-bold text-amber-300 mb-1">${isCorrect ? '✅ 正解！' : `❌ 不正解 — 正解: ${q.answer}`}</div>
+      <div class="text-gray-300">
+        <strong class="text-white">🗓 ${era.name}</strong> (約${era.mya >= 1 ? era.mya : (era.mya * 1000).toFixed(0) + 'k'} 万年前)<br>
+        <strong>岩石:</strong> ${era.rockType}<br>
+        <strong>代表化石:</strong> ${era.fossils.join('、')}<br>
+        <strong>特徴:</strong> ${era.name === 'カンブリア紀' ? 'カンブリア爆発による多細胞生物の急速多様化' : era.name === '白亜紀' ? '末期に大量絶滅（KPg境界・隕石衝突）' : era.name === '石炭紀' ? '巨大な森林が形成し、石炭が堆積' : '地球史の重要な時代'}
+      </div>
+    </div>`;
+  document.getElementById('nextBtn').classList.remove('hidden');
+  document.getElementById('scoreDisplay').textContent = score;
+}
+
+function nextQuestion() {
+  currentQ++;
+  showQuestion();
+}
+
+function showResult() {
+  document.getElementById('quizScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = `${score} / 10 点`;
+  const pct = score / 10;
+  const msgs = ['地質初心者 — もう一度挑戦！', '地質見習い — よく頑張りました', '地質研究者 — 素晴らしい！', '地質学者 — 完璧です！'];
+  document.getElementById('resultMsg').textContent = msgs[Math.min(3, Math.floor(pct * 4))];
+  const best = Math.max(score, parseInt(localStorage.getItem('geoHighScore') || '0'));
+  localStorage.setItem('geoHighScore', best);
+}
+
+// Init
+drawStratigraphy('stratigraphyCanvas');
+const hs = localStorage.getItem('geoHighScore');
+if (hs) document.getElementById('highScore').textContent = `ハイスコア: ${hs} / 10`;
+</script>
+</body>
+</html>
